@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chip Design from the Bottom Up – Study Notes</title>
+<style>
+  :root {
+    --accent: #1B4F72;
+    --accent-light: #2E86C1;
+    --bg: #ffffff;
+    --bg-alt: #ffffff;
+    --bg-blue: #f7f7f7;
+    --bg-green: #f7f7f7;
+    --bg-yellow: #f7f7f7;
+    --text: #1a1a1a;
+    --text-secondary: #555;
+    --border: #e0e0e0;
+    --med-blue: #f0f0f0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    color: var(--text); background: var(--bg);
+    line-height: 1.65; font-size: 16px;
+  }
+
+  /* NAV */
+  .sidebar {
+    position: fixed; top: 0; left: 0; width: 280px; height: 100vh;
+    background: #fafafa; border-right: 1px solid #eee;
+    overflow-y: auto; padding: 24px 16px; z-index: 100;
+  }
+  .sidebar h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); margin-bottom: 16px; }
+  .sidebar a {
+    display: block; padding: 6px 10px; margin: 2px 0; border-radius: 6px;
+    font-size: 13px; color: var(--text-secondary); text-decoration: none; transition: all 0.15s;
+  }
+  .sidebar a:hover, .sidebar a.active { background: #f0f0f0; color: var(--accent); font-weight: 600; }
+  .sidebar .nav-section { font-weight: 600; color: var(--text); margin-top: 12px; font-size: 13px; padding: 4px 10px; }
+
+  /* MAIN */
+  .main { margin-left: 280px; max-width: 820px; padding: 40px 48px 80px; }
+
+  /* COVER */
+  .cover { text-align: center; padding: 60px 0 40px; border-bottom: 3px solid var(--accent); margin-bottom: 48px; }
+  .cover h1 { font-size: 36px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+  .cover h2 { font-size: 22px; font-weight: 400; color: var(--accent-light); margin-bottom: 16px; }
+  .cover .meta { font-size: 14px; color: var(--text-secondary); }
+  .cover .meta a { color: var(--accent-light); text-decoration: none; }
+  .cover .tagline { font-style: italic; color: var(--text-secondary); margin-top: 12px; font-size: 15px; }
+
+  /* SECTIONS */
+  .section { margin-bottom: 48px; }
+  h2.section-title {
+    font-size: 24px; font-weight: 700; color: var(--accent);
+    margin-bottom: 20px; padding-bottom: 8px; border-bottom: 2px solid var(--border);
+  }
+  h3 { font-size: 18px; font-weight: 600; color: var(--accent); margin: 24px 0 12px; }
+  h4 { font-size: 16px; font-weight: 600; color: var(--accent-light); margin: 20px 0 8px; }
+  p { margin-bottom: 12px; }
+
+  /* TABLES */
+  .concept-table { width: 100%; border-collapse: collapse; margin: 16px 0 20px; }
+  .concept-table th {
+    text-align: left; padding: 10px 14px; background: var(--accent); color: white;
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .concept-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: top; }
+  .concept-table td:first-child { font-weight: 600; white-space: nowrap; width: 200px; background: #f5f5f5; color: var(--accent); }
+  .concept-table tr:last-child td { border-bottom: none; }
+  .concept-table { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+
+  /* BULLETS */
+  ul.insights { margin: 12px 0 16px 0; padding-left: 0; list-style: none; }
+  ul.insights li {
+    padding: 6px 0 6px 24px; position: relative; font-size: 15px;
+  }
+  ul.insights li::before {
+    content: "→"; position: absolute; left: 0; color: var(--accent-light); font-weight: 700;
+  }
+
+  /* CALLOUTS */
+  .callout {
+    border-radius: 8px; padding: 16px 20px; margin: 20px 0;
+    border-left: 4px solid; font-size: 14px; line-height: 1.6;
+  }
+  .callout-blue { background: #f9f9f9; border-color: var(--accent-light); }
+  .callout-green { background: #f9f9f9; border-color: #27AE60; }
+  .callout-yellow { background: #f9f9f9; border-color: #F1C40F; }
+  .callout h4 { margin: 0 0 8px; font-size: 15px; }
+  .callout p { margin-bottom: 8px; }
+  .callout p:last-child { margin-bottom: 0; }
+
+  /* DIAGRAM */
+  .diagram-container { text-align: center; margin: 20px 0; }
+  .diagram-container img { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+  .diagram-caption { font-size: 13px; color: var(--text-secondary); font-style: italic; margin-top: 8px; }
+
+  /* INTERACTIVE VIZ */
+  .viz-section {
+    background: var(--bg-alt); border: 1px solid var(--border); border-radius: 12px;
+    padding: 24px; margin: 24px 0;
+  }
+
+  /* Viz internal styles */
+  .viz-section .controls { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  .viz-section .controls button {
+    padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 13px; cursor: pointer; font-weight: 500; transition: all 0.15s;
+  }
+  .viz-section .controls button:hover { background: var(--bg-blue); }
+  .viz-section .controls button.active { background: #2E86C1; color: white; border-color: #2E86C1; }
+  .step-label { font-size: 13px; font-weight: 600; color: var(--accent-light); margin-left: 8px; }
+
+  .grid-area { display: flex; gap: 24px; align-items: flex-start; justify-content: center; }
+  .side-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 52px; }
+  .side-label-viz { font-size: 10px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 64px); grid-template-rows: repeat(4, 64px); gap: 4px; }
+  .cell {
+    width: 64px; height: 64px; border-radius: 8px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
+    border: 2px solid var(--border); background: var(--bg); transition: all 0.4s ease;
+  }
+  .cell .secret { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+  .cell .val { font-size: 16px; font-weight: 700; }
+  .cell.highlight { border-color: #E67E22; background: #FEF5E7; }
+  .cell.active-cell { border-color: #27AE60; background: #EAFAF1; }
+  .cell.computing { border-color: #8E44AD; background: #F4ECF7; }
+
+  .input-slot {
+    width: 52px; height: 52px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; border: 2px dashed #ccc; background: var(--bg); transition: all 0.4s ease; margin: 2px 0;
+  }
+  .input-slot.filled { border-style: solid; border-color: #E67E22; background: #FEF5E7; color: #E67E22; }
+  .input-slot.used { border-color: #27AE60; background: #EAFAF1; color: #27AE60; }
+  .input-slot.empty { color: #ccc; }
+
+  .top-inputs { display: grid; grid-template-columns: repeat(4, 64px); gap: 4px; margin-bottom: 4px; }
+  .top-slot {
+    width: 64px; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; border: 2px dashed #ccc; background: var(--bg); transition: all 0.4s ease;
+  }
+  .top-slot.filled { border-style: solid; border-color: #8E44AD; background: #F4ECF7; color: #8E44AD; }
+
+  .bottom-outputs { display: grid; grid-template-columns: repeat(4, 64px); gap: 4px; margin-top: 4px; }
+  .bottom-slot {
+    width: 64px; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; border: 2px dashed #ccc; background: var(--bg); transition: all 0.4s ease;
+  }
+  .bottom-slot.filled { border-style: solid; border-color: #2E86C1; background: #EBF5FB; color: #2E86C1; }
+
+  .arrow-down { text-align: center; font-size: 14px; color: var(--text-secondary); margin: 2px 0; }
+
+  .phase-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .phase-tab {
+    padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text-secondary); transition: all 0.15s;
+  }
+  .phase-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+  .narration {
+    margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5;
+    background: var(--bg); border-left: 3px solid var(--accent-light); min-height: 44px;
+  }
+
+  .legend { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
+  .legend-dot { width: 12px; height: 12px; border-radius: 4px; border: 2px solid; }
+
+  /* REGISTER FILE DIAGRAM (inline SVG) */
+  .regfile-svg { max-width: 600px; margin: 0 auto; display: block; }
+
+  /* THEME TABLE */
+  .theme-table { width: 100%; border-collapse: collapse; margin: 16px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .theme-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: top; }
+  .theme-table td:first-child { font-weight: 600; width: 180px; background: #f5f5f5; color: var(--accent); }
+  .theme-table tr:last-child td { border-bottom: none; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 24px 20px 60px; }
+  }
+
+  /* PRINT */
+  @media print {
+    .sidebar { display: none; }
+    .main { margin-left: 0; max-width: 100%; }
+    .viz-section { break-inside: avoid; }
+  }
+
+  /* Scroll offset for anchors */
+  .section[id] { scroll-margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR NAV -->
+<nav class="sidebar">
+  <h3>Study Notes</h3>
+  <a href="#cover">Overview</a>
+  <div class="nav-section">Sections</div>
+  <a href="#s1">1. Multiply-Accumulate (MAC)</a>
+  <a href="#s2">2. Muxes & Data Movement</a>
+  <a href="#s3">3. Systolic Arrays</a>
+  <a href="#s3-viz">↳ Interactive Visualization</a>
+  <a href="#s4">4. Clock Cycles & Pipelines</a>
+  <a href="#s5">5. FPGAs vs. ASICs</a>
+  <a href="#s6">6. Cache vs. Scratchpad</a>
+  <a href="#s7">7. CPU vs. GPU Cores</a>
+  <a href="#s8">8. GPU vs. TPU Architecture</a>
+  <a href="#s9">9. Brains vs. Chips</a>
+  <a href="#theme">Recurring Theme</a>
+</nav>
+
+<div class="main">
+
+<!-- COVER -->
+<div class="cover" id="cover">
+  <h1>Chip Design from the Bottom Up</h1>
+  <h2>Study Notes</h2>
+  <div class="meta">
+    <strong>Reiner Pope</strong> (CEO, MatX) on <a href="https://www.dwarkesh.com/p/reiner-pope-2" target="_blank">Dwarkesh Podcast</a> · May 22, 2026<br>
+    <a href="https://youtu.be/oIk3R-sMX5o" target="_blank">Watch on YouTube</a>
+  </div>
+  <div class="tagline">From logic gates to GPUs, TPUs, FPGAs, and the brain</div>
+</div>
+
+<!-- SECTION 1 -->
+<div class="section" id="s1">
+  <h2 class="section-title">1. Multiply-Accumulate (MAC) – The Fundamental Primitive</h2>
+
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>Multiply-Accumulate</td><td>output[i,k] += input[i,j] × weight[j,k]. The atomic operation inside every matrix multiply.</td></tr>
+    <tr><td>Logic Gates</td><td>AND, OR, NOT – the smallest building blocks of a chip, connected by physical metal traces.</td></tr>
+    <tr><td>Partial Products</td><td>Each bit of one operand is ANDed with each bit of the other. For p×q bit multiply: p×q AND gates.</td></tr>
+    <tr><td>Full Adder</td><td>Adds 3 single-bit inputs → 2-bit output (sum + carry). Also called a 3→2 compressor.</td></tr>
+    <tr><td>Dadda Multiplier</td><td>Standard area-efficient method: repeatedly apply full adders to collapse partial products into a single result.</td></tr>
+  </table>
+
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>MAC cost = p × q full adders (each full adder eliminates one bit from the summation).</li>
+    <li>Accumulator precision > multiplication precision because rounding errors accumulate over the j-loop.</li>
+    <li>Area scales <strong>quadratically</strong> with bit width – this is the core reason low-precision (FP4, FP8) is so effective for AI.</li>
+    <li>NVIDIA B300+ acknowledges this: FP4 is 3x faster than FP8 (not just 2x), because of the quadratic area advantage.</li>
+  </ul>
+
+  <div class="callout callout-blue">
+    <h4>💡 Beginner Explainer: What is FP4 / FP8?</h4>
+    <p><strong>FP = "floating point"</strong> – the way computers represent decimal numbers (like 3.14). The number after FP is how many bits are used per number. FP4 = 4 bits, FP8 = 8 bits, FP16 = 16 bits. Fewer bits = less precision, but less space and energy.</p>
+    <p>When NVIDIA says a chip does "2x more FP4 than FP8 ops/sec," it's because they allocate similar die area to each. But the <em>true</em> area advantage is quadratic: a 4-bit multiplier needs ~16 units of area vs. ~64 for 8-bit (a 4x difference).</p>
+    <p>The clean 2x ratio also comes from a data movement convenience: two 4-bit numbers pack into the same memory slot as one 8-bit number, so buses line up neatly.</p>
+    <p>Starting with B300, NVIDIA bumped FP4 to 3x faster than FP8 – closer to the true quadratic advantage (not quite 4x because floating point exponents add overhead).</p>
+  </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section" id="s2">
+  <h2 class="section-title">2. Muxes and the Cost of Data Movement</h2>
+
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>Mux (Multiplexer)</td><td>Selects one of n inputs to pass through. Built from n×p AND gates + (n-1)×p OR gates.</td></tr>
+    <tr><td>Register File</td><td>Small on-chip storage (e.g. 8 entries). Each read requires a mux to select which register.</td></tr>
+    <tr><td>CUDA Core / ALU</td><td>Processing unit that reads 3 registers (for MAC), computes, and writes back 1 result.</td></tr>
+  </table>
+
+  <h3>How It Works – Step by Step</h3>
+  <p>Imagine you have a tiny scratchpad inside the chip that holds 8 numbers. That's the <strong>register file</strong> – think of it like 8 labeled boxes (Box 0 through Box 7), each holding a number.</p>
+  <p>The chip wants to do a multiply-accumulate: grab three numbers, do math, put the result back. For example: grab Box 2, Box 5, and Box 7, multiply the first two, add the third, store result back in Box 7.</p>
+  <p><strong>The problem:</strong> how does the chip "grab" a number from a specific box? That's the <strong>mux</strong>. A mux is a selector switch. All 8 boxes are wired into it, and a control signal says "I want Box 5." The mux passes along only that value.</p>
+  <p>But building this selector isn't free. To select one box out of 8, you AND every single bit of every box with a yes/no mask, then OR the results together. For 8 boxes each holding p bits: <strong>8×p AND gates</strong> per read. You need three reads for MAC → 3×8×p = <strong>24p gates</strong> just to fetch the numbers. The actual multiply only costs ~<strong>4p gates</strong>.</p>
+
+  <h4>Diagram: Register File + MAC Unit</h4>
+  <div class="diagram-container">
+    <svg class="regfile-svg" viewBox="0 0 800 520" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ah" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#2E86C1"/></marker>
+        <marker id="ahg" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#27AE60"/></marker>
+      </defs>
+      <rect width="800" height="520" fill="var(--bg-alt)" rx="8"/>
+      <text x="400" y="35" text-anchor="middle" font-family="system-ui" font-size="17" font-weight="bold" fill="var(--accent)">CUDA Core / CPU Core — Register File + MAC Unit</text>
+      <!-- Register File -->
+      <rect x="60" y="70" width="220" height="340" rx="6" fill="var(--bg-blue)" stroke="#2E86C1" stroke-width="2"/>
+      <text x="170" y="95" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="bold" fill="var(--accent)">Register File</text>
+      <text x="170" y="113" text-anchor="middle" font-family="system-ui" font-size="11" fill="var(--text-secondary)">(8 entries, each storing a number)</text>
+      <rect x="85" y="128" width="170" height="28" rx="4" fill="var(--bg)" stroke="#AED6F1" stroke-width="1.5"/><text x="170" y="147" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)">Reg 0: 0x3A1F</text>
+      <rect x="85" y="160" width="170" height="28" rx="4" fill="var(--bg)" stroke="#AED6F1" stroke-width="1.5"/><text x="170" y="179" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)">Reg 1: 0x00B7</text>
+      <rect x="85" y="192" width="170" height="28" rx="4" fill="#FEF5E7" stroke="#E67E22" stroke-width="1.5"/><text x="170" y="211" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)" font-weight="bold">Reg 2: 0x04C2</text>
+      <rect x="85" y="224" width="170" height="28" rx="4" fill="var(--bg)" stroke="#AED6F1" stroke-width="1.5"/><text x="170" y="243" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)">Reg 3: 0x7E00</text>
+      <rect x="85" y="256" width="170" height="28" rx="4" fill="var(--bg)" stroke="#AED6F1" stroke-width="1.5"/><text x="170" y="275" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)">Reg 4: 0x1234</text>
+      <rect x="85" y="288" width="170" height="28" rx="4" fill="#FEF5E7" stroke="#E67E22" stroke-width="1.5"/><text x="170" y="307" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)" font-weight="bold">Reg 5: 0x0091</text>
+      <rect x="85" y="320" width="170" height="28" rx="4" fill="var(--bg)" stroke="#AED6F1" stroke-width="1.5"/><text x="170" y="339" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)">Reg 6: 0xABCD</text>
+      <rect x="85" y="352" width="170" height="28" rx="4" fill="#D5F5E3" stroke="#27AE60" stroke-width="1.5"/><text x="170" y="371" text-anchor="middle" font-family="monospace" font-size="11" fill="var(--text)" font-weight="bold">Reg 7: 0x5678</text>
+      <!-- MUXes -->
+      <polygon points="340,170 380,195 340,220" fill="#FEF5E7" stroke="#E67E22" stroke-width="1.5"/><text x="350" y="200" font-family="system-ui" font-size="9" fill="#E67E22" font-weight="bold">MUX</text>
+      <polygon points="340,230 380,255 340,280" fill="#FEF5E7" stroke="#E67E22" stroke-width="1.5"/><text x="350" y="260" font-family="system-ui" font-size="9" fill="#E67E22" font-weight="bold">MUX</text>
+      <polygon points="340,290 380,315 340,340" fill="#D5F5E3" stroke="#27AE60" stroke-width="1.5"/><text x="350" y="320" font-family="system-ui" font-size="9" fill="#27AE60" font-weight="bold">MUX</text>
+      <!-- Wires -->
+      <line x1="280" y1="206" x2="340" y2="193" stroke="#E67E22" stroke-width="2"/>
+      <line x1="280" y1="142" x2="340" y2="185" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="174" x2="340" y2="188" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="238" x2="340" y2="198" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="270" x2="340" y2="203" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="302" x2="340" y2="208" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="334" x2="340" y2="213" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="366" x2="340" y2="218" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="302" x2="340" y2="263" stroke="#E67E22" stroke-width="2"/>
+      <line x1="280" y1="142" x2="340" y2="245" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="174" x2="340" y2="248" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="206" x2="340" y2="252" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="238" x2="340" y2="255" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="270" x2="340" y2="259" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="334" x2="340" y2="268" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="366" x2="340" y2="273" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="366" x2="340" y2="328" stroke="#27AE60" stroke-width="2"/>
+      <line x1="280" y1="334" x2="340" y2="323" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="302" x2="340" y2="318" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="270" x2="340" y2="313" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="238" x2="340" y2="308" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="280" y1="206" x2="340" y2="303" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/>
+      <!-- MAC Unit -->
+      <ellipse cx="530" cy="255" rx="80" ry="55" fill="var(--med-blue)" stroke="#2E86C1" stroke-width="2.5"/>
+      <text x="530" y="248" text-anchor="middle" font-family="system-ui" font-size="16" font-weight="bold" fill="var(--accent)">MAC Unit</text>
+      <text x="530" y="270" text-anchor="middle" font-family="system-ui" font-size="13" fill="#2E86C1">a × b + c</text>
+      <!-- Arrows to MAC -->
+      <line x1="380" y1="195" x2="450" y2="235" stroke="#E67E22" stroke-width="2" marker-end="url(#ah)"/>
+      <text x="398" y="207" font-family="system-ui" font-size="11" fill="#E67E22" font-weight="bold">a (Reg 2)</text>
+      <line x1="380" y1="255" x2="450" y2="255" stroke="#E67E22" stroke-width="2" marker-end="url(#ah)"/>
+      <text x="398" y="248" font-family="system-ui" font-size="11" fill="#E67E22" font-weight="bold">b (Reg 5)</text>
+      <line x1="380" y1="315" x2="450" y2="275" stroke="#27AE60" stroke-width="2" marker-end="url(#ahg)"/>
+      <text x="391" y="310" font-family="system-ui" font-size="11" fill="#27AE60" font-weight="bold">c (Reg 7)</text>
+      <!-- Write-back -->
+      <path d="M 610,255 C 680,255 700,420 400,450 C 200,470 100,430 100,395" fill="none" stroke="#2E86C1" stroke-width="2.5" marker-end="url(#ah)" stroke-dasharray="8,4"/>
+      <text x="440" y="472" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#2E86C1">Result written back to Reg 7</text>
+      <!-- Cost box -->
+      <rect x="500" y="348" width="270" height="120" rx="6" fill="var(--bg-yellow)" stroke="#F1C40F" stroke-width="1.5"/>
+      <text x="635" y="370" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="var(--accent)">COST BREAKDOWN</text>
+      <text x="515" y="393" font-family="system-ui" font-size="11" fill="var(--text)">3 MUXes (data movement): 24p gates</text>
+      <text x="515" y="413" font-family="system-ui" font-size="11" fill="var(--text)">MAC unit (actual math):     4p gates</text>
+      <line x1="515" y1="423" x2="755" y2="423" stroke="var(--border)" stroke-width="1"/>
+      <text x="515" y="443" font-family="system-ui" font-size="12" font-weight="bold" fill="#C0392B">~86% spent on data movement!</text>
+      <text x="515" y="460" font-family="system-ui" font-size="12" font-weight="bold" fill="#C0392B">~14% on useful compute</text>
+      <!-- Legend -->
+      <rect x="500" y="70" width="270" height="85" rx="6" fill="var(--bg)" stroke="var(--border)" stroke-width="1"/>
+      <text x="635" y="90" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="var(--accent)">LEGEND</text>
+      <line x1="515" y1="106" x2="545" y2="106" stroke="#E67E22" stroke-width="2"/><text x="555" y="110" font-family="system-ui" font-size="11" fill="var(--text)">Selected read inputs (a, b)</text>
+      <line x1="515" y1="124" x2="545" y2="124" stroke="#27AE60" stroke-width="2"/><text x="555" y="128" font-family="system-ui" font-size="11" fill="var(--text)">Accumulator input (c)</text>
+      <line x1="515" y1="142" x2="545" y2="142" stroke="#BDC3C7" stroke-width="1" stroke-dasharray="4,3"/><text x="555" y="146" font-family="system-ui" font-size="11" fill="var(--text)">Unused wires (still cost area!)</text>
+    </svg>
+    <div class="diagram-caption">The data path inside a CUDA core. Three muxes select inputs from the register file. Dashed lines = unused wires that still cost die area.</div>
+  </div>
+
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>A MAC with an 8-entry register file: data movement costs <strong>24p gates</strong> vs. <strong>4p gates</strong> for compute.</li>
+    <li>~86% of circuit area is spent on reading/writing the register file, not on useful computation.</li>
+    <li>This mux overhead motivated the move from CUDA cores to Tensor Cores (systolic arrays) starting with NVIDIA Volta.</li>
+    <li>Even something as simple as "select register #3" is surprisingly expensive in hardware.</li>
+  </ul>
+
+  <div class="callout callout-green">
+    <h4>💡 Why This Matters</h4>
+    <p>This is the core problem that systolic arrays (Tensor Cores) solve. Instead of reading 3 registers, doing one MAC, and writing back, a systolic array bakes the entire matrix-multiply loop into hardware. It does hundreds of MACs per trip to the register file, so the mux overhead is amortized across far more useful work.</p>
+  </div>
+</div>
+
+<!-- SECTION 3 -->
+<div class="section" id="s3">
+  <h2 class="section-title">3. Systolic Arrays – How They Work</h2>
+
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>Systolic Array</td><td>Hardware that bakes the full matrix-multiply loop into fixed-function logic. The most efficient known circuit for matrix multiply.</td></tr>
+    <tr><td>Weight Stationarity</td><td>Weights stored locally in registers inside the array, reused across many input vectors.</td></tr>
+    <tr><td>Daisy-Chain Loading</td><td>Weights trickle in one row at a time, shifted down each cycle. Keeps wiring at O(x), not O(x×y).</td></tr>
+    <tr><td>Amortization</td><td>Larger arrays amortize register file costs better – more compute per unit of communication.</td></tr>
+  </table>
+
+  <h3>The Classroom Analogy</h3>
+  <p>Imagine a <strong>4×4 grid of kids sitting at desks</strong>. Each kid has a secret number taped under their desk (these are the "weights" — they never change).</p>
+  <p><strong>Old way (CUDA cores):</strong> The teacher walks to a filing cabinet, pulls out two numbers, walks to one kid's desk, the kid multiplies them, the teacher walks the answer back. Almost all time is spent <em>walking</em>, not doing math.</p>
+  <p><strong>Systolic array way:</strong> The teacher lines up numbers along the left edge and says "go." Each number slides one desk to the right every second. Each kid multiplies it by their secret number and passes a running total to the kid below. Results drip out the bottom. The teacher only delivers numbers to the <em>edges</em> — everything inside flows automatically, neighbor to neighbor.</p>
+
+  <h4>Daisy-Chain Loading — How Kids Get Their Secret Numbers</h4>
+  <p>The teacher could hand every kid their number at once, but that would need 16 connections. Instead, she whispers numbers to just the <strong>top row</strong> (4 kids). Every second, each kid passes their number to the kid below, and the teacher gives the top row new numbers. After 4 ticks, every kid has their secret number, and the teacher only ever needed <strong>4 connections</strong>. It takes longer to set up, but the "pipe" stays small — and once loaded, the weights stay in place for thousands of input vectors.</p>
+
+  <!-- INTERACTIVE VIZ -->
+  <div class="viz-section" id="s3-viz">
+    <h3 style="margin-top:0;">Interactive: Systolic Array Step-by-Step</h3>
+
+    <div class="phase-tabs" id="phaseTabs">
+      <div class="phase-tab active" data-phase="load">1. Daisy-Chain Loading</div>
+      <div class="phase-tab" data-phase="compute">2. Computing (Streaming)</div>
+    </div>
+
+    <div class="controls">
+      <button id="prevBtn">← Prev</button>
+      <button id="nextBtn" class="active">Next →</button>
+      <button id="autoBtn">▶ Auto-Play</button>
+      <span class="step-label" id="stepLabel">Step 0 / 4</span>
+    </div>
+
+    <div class="grid-area" id="loadView">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="side-label-viz">Teacher</div>
+        <div class="side-col" id="teacherCol"></div>
+      </div>
+      <div>
+        <div class="arrow-down">↓ numbers trickle down</div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+
+    <div class="grid-area" id="computeView" style="display:none;">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="side-label-viz">Inputs</div>
+        <div class="side-col" id="inputCol"></div>
+      </div>
+      <div>
+        <div class="top-inputs" id="topInputs"></div>
+        <div class="arrow-down">↓ accumulate down</div>
+        <div class="grid" id="grid2"></div>
+        <div class="arrow-down">↓</div>
+        <div class="bottom-outputs" id="bottomOutputs"></div>
+        <div class="side-label-viz" style="margin-top:4px;">Results out</div>
+      </div>
+    </div>
+
+    <div class="narration" id="narration">Click <b>Next</b> to see how secret numbers are loaded into the grid, one row at a time.</div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="border-color:#E67E22;background:#FEF5E7;"></div> Loading / Input</div>
+      <div class="legend-item"><div class="legend-dot" style="border-color:#27AE60;background:#EAFAF1;"></div> Loaded / Active</div>
+      <div class="legend-item"><div class="legend-dot" style="border-color:#8E44AD;background:#F4ECF7;"></div> Computing</div>
+      <div class="legend-item"><div class="legend-dot" style="border-color:#2E86C1;background:#EBF5FB;"></div> Result</div>
+    </div>
+  </div>
+
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>Systolic arrays have x×y compute units but only ~x bandwidth at the boundary → communication scales linearly while compute scales quadratically.</li>
+    <li>Weights stay fixed; input vectors stream through – dot products happen spatially along columns.</li>
+    <li>Older TPUs used 128×128 systolic arrays.</li>
+    <li>Sizing trade-off: bigger array = better amortization but less flexible; bigger register file = more flexible but less area for compute.</li>
+    <li>The same compute-vs-communication optimization appears at every level of the stack.</li>
+  </ul>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section" id="s4">
+  <h2 class="section-title">4. Clock Cycles and Pipeline Registers</h2>
+
+  <div class="callout callout-blue">
+    <h4>💡 What is a clock cycle?</h4>
+    <p>A chip has billions of tiny circuits all doing things at the same time. The problem: how do they all stay in sync? The solution is a <strong>global heartbeat</strong>. Roughly once every nanosecond, the entire chip pauses, every circuit locks in whatever value it currently has, and then they all start the next step together. That pause-and-lock moment is one <strong>clock cycle</strong>.</p>
+    <p>Think of it like a <strong>marching band</strong>. Everyone steps at the same beat — even if some people could move their legs faster. Without the beat, the formation falls apart.</p>
+    <p><strong>Clock speed</strong> = the number of times per second a chip's global heartbeat ticks, telling all circuits to lock in their results and move to the next step — measured in GHz (billions of ticks per second).</p>
+  </div>
+
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>Clock Cycle</td><td>Global synchronization event (~1 ns). All circuits pause and capture their current state simultaneously.</td></tr>
+    <tr><td>Clock Speed</td><td>How many clock cycles per second. 2 GHz = 2 billion ticks/sec. Higher = more operations per second.</td></tr>
+    <tr><td>Pipeline Register</td><td>Storage inserted between logic stages. Splits long computation into shorter steps → higher clock frequency.</td></tr>
+    <tr><td>Critical Path</td><td>The longest chain of logic between two registers. Sets the minimum clock period for the entire chip.</td></tr>
+    <tr><td>Gate Equivalent</td><td>Unit of area. A register is ~8x the area of an AND gate.</td></tr>
+  </table>
+
+  <h3>How a Clock Cycle Works</h3>
+  <p>In circuit terms, the "beat" is mediated by <strong>registers</strong> — tiny storage devices. Logic sits between two registers. When the clock fires, the input register releases its value, the logic crunches it, and the result gets captured by the output register — all before the next tick.</p>
+  <div class="diagram-container">
+    <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" style="max-width:650px;">
+      <defs>
+        <marker id="arr4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2E86C1"/></marker>
+        <marker id="arr4r" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#C0392B"/></marker>
+      </defs>
+      <rect width="760" height="220" fill="#fafafa" rx="8"/>
+
+      <!-- CLK label and signal -->
+      <text x="380" y="24" text-anchor="middle" font-family="system-ui" font-size="13" font-weight="bold" fill="#1B4F72">CLK (global heartbeat)</text>
+      <path d="M 120,42 L 120,30 L 200,30 L 200,42 L 280,42 L 280,30 L 360,30 L 360,42 L 440,42 L 440,30 L 520,30 L 520,42 L 600,42 L 600,30 L 640,30" fill="none" stroke="#2E86C1" stroke-width="2"/>
+      <!-- tick labels -->
+      <text x="160" y="58" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">tick</text>
+      <text x="320" y="58" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">tick</text>
+      <text x="480" y="58" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">tick</text>
+
+      <!-- CLK arrows down -->
+      <line x1="200" y1="42" x2="200" y2="80" stroke="#2E86C1" stroke-width="1.5" stroke-dasharray="3,3"/>
+      <line x1="560" y1="42" x2="560" y2="80" stroke="#2E86C1" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+      <!-- Input Register -->
+      <rect x="140" y="82" width="120" height="60" rx="6" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="200" y="108" text-anchor="middle" font-family="system-ui" font-size="13" font-weight="bold" fill="#1B4F72">Input</text>
+      <text x="200" y="125" text-anchor="middle" font-family="system-ui" font-size="11" fill="#555">Register</text>
+
+      <!-- Arrow to logic -->
+      <line x1="260" y1="112" x2="310" y2="112" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr4)"/>
+
+      <!-- Logic Cloud -->
+      <ellipse cx="400" cy="112" rx="85" ry="42" fill="#f5f5f5" stroke="#E67E22" stroke-width="2"/>
+      <text x="400" y="106" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="bold" fill="#E67E22">Logic</text>
+      <text x="400" y="124" text-anchor="middle" font-family="system-ui" font-size="11" fill="#999">(multiply, add, etc.)</text>
+
+      <!-- Arrow to output -->
+      <line x1="485" y1="112" x2="500" y2="112" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr4)"/>
+
+      <!-- Output Register -->
+      <rect x="500" y="82" width="120" height="60" rx="6" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="560" y="108" text-anchor="middle" font-family="system-ui" font-size="13" font-weight="bold" fill="#1B4F72">Output</text>
+      <text x="560" y="125" text-anchor="middle" font-family="system-ui" font-size="11" fill="#555">Register</text>
+
+      <!-- Data in / out -->
+      <line x1="80" y1="112" x2="140" y2="112" stroke="#999" stroke-width="1.5" marker-end="url(#arr4)"/>
+      <text x="80" y="105" font-family="system-ui" font-size="10" fill="#999">data in</text>
+      <line x1="620" y1="112" x2="680" y2="112" stroke="#999" stroke-width="1.5" marker-end="url(#arr4)"/>
+      <text x="645" y="105" font-family="system-ui" font-size="10" fill="#999">data out</text>
+
+      <!-- Constraint annotation -->
+      <path d="M 260,155 L 260,165 L 500,165 L 500,155" fill="none" stroke="#C0392B" stroke-width="1.5"/>
+      <text x="380" y="182" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#C0392B">Must finish before next tick!</text>
+      <text x="380" y="198" text-anchor="middle" font-family="system-ui" font-size="11" fill="#C0392B">This delay = the "critical path"</text>
+    </svg>
+    <div class="diagram-caption">The clock signal (top) drives both registers. The logic between them must complete within one clock cycle — otherwise the output register captures garbage.</div>
+  </div>
+
+  <h3>Pipeline Register Insertion</h3>
+  <p>If the logic cloud takes too long, you can <strong>split it in half</strong> by inserting a register in the middle. Now each half is shorter, so you can <strong>double the clock speed</strong>. But the extra register costs area (~8x an AND gate) — push this too far and most of your chip is registers, not compute.</p>
+  <div class="diagram-container">
+    <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" style="max-width:650px;">
+      <defs>
+        <marker id="arr5" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2E86C1"/></marker>
+      </defs>
+      <rect width="760" height="300" fill="#fafafa" rx="8"/>
+
+      <!-- BEFORE (top) -->
+      <text x="20" y="24" font-family="system-ui" font-size="12" font-weight="bold" fill="#C0392B">BEFORE: Slow clock (logic too long)</text>
+      <rect x="60" y="40" width="80" height="45" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="100" y="60" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#1B4F72">Reg</text>
+      <text x="100" y="75" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">(input)</text>
+      <line x1="140" y1="62" x2="180" y2="62" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr5)"/>
+      <ellipse cx="330" cy="62" rx="140" ry="35" fill="#f5f5f5" stroke="#E67E22" stroke-width="2"/>
+      <text x="330" y="58" text-anchor="middle" font-family="system-ui" font-size="13" font-weight="bold" fill="#E67E22">Loooong Logic Cloud</text>
+      <text x="330" y="75" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">takes 0.8 ns</text>
+      <line x1="470" y1="62" x2="520" y2="62" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr5)"/>
+      <rect x="520" y="40" width="80" height="45" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="560" y="60" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#1B4F72">Reg</text>
+      <text x="560" y="75" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">(output)</text>
+      <!-- Clock label -->
+      <text x="660" y="58" font-family="system-ui" font-size="11" fill="#C0392B" font-weight="600">Clock: 1 GHz</text>
+      <text x="660" y="73" font-family="system-ui" font-size="10" fill="#999">(1 ns per tick)</text>
+
+      <!-- Arrow down -->
+      <text x="330" y="115" text-anchor="middle" font-family="system-ui" font-size="20" fill="#27AE60">↓</text>
+      <text x="330" y="135" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#27AE60">Insert pipeline register in the middle</text>
+
+      <!-- AFTER (bottom) -->
+      <text x="20" y="168" font-family="system-ui" font-size="12" font-weight="bold" fill="#27AE60">AFTER: 2× clock speed!</text>
+      <rect x="30" y="182" width="70" height="45" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="65" y="202" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#1B4F72">Reg</text>
+      <text x="65" y="217" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">(input)</text>
+      <line x1="100" y1="204" x2="130" y2="204" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr5)"/>
+
+      <ellipse cx="220" cy="204" rx="82" ry="32" fill="#f5f5f5" stroke="#E67E22" stroke-width="2"/>
+      <text x="220" y="200" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#E67E22">Logic A</text>
+      <text x="220" y="216" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">0.4 ns</text>
+      <line x1="302" y1="204" x2="330" y2="204" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr5)"/>
+
+      <!-- Pipeline register (highlighted) -->
+      <rect x="330" y="182" width="70" height="45" rx="5" fill="#FEF5E7" stroke="#E67E22" stroke-width="2.5"/>
+      <text x="365" y="200" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="700" fill="#E67E22">Pipeline</text>
+      <text x="365" y="214" text-anchor="middle" font-family="system-ui" font-size="10" font-weight="700" fill="#E67E22">Reg</text>
+      <text x="365" y="240" text-anchor="middle" font-family="system-ui" font-size="9" fill="#E67E22">NEW!</text>
+      <line x1="400" y1="204" x2="428" y2="204" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr5)"/>
+
+      <ellipse cx="510" cy="204" rx="82" ry="32" fill="#f5f5f5" stroke="#E67E22" stroke-width="2"/>
+      <text x="510" y="200" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#E67E22">Logic B</text>
+      <text x="510" y="216" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">0.4 ns</text>
+      <line x1="592" y1="204" x2="620" y2="204" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr5)"/>
+
+      <rect x="620" y="182" width="70" height="45" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="655" y="202" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="600" fill="#1B4F72">Reg</text>
+      <text x="655" y="217" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">(output)</text>
+
+      <!-- Annotation -->
+      <text x="380" y="280" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="600" fill="#27AE60">Clock: 2 GHz (0.5 ns per tick) — but extra register costs ~8× an AND gate in area</text>
+    </svg>
+    <div class="diagram-caption">Splitting a long logic chain with a pipeline register doubles the clock speed — at the cost of extra die area for the register.</div>
+  </div>
+
+  <h3>Why Synchronization Is Needed (Two Paths Meeting)</h3>
+  <p>Reiner explains this with functions <strong>f</strong> and <strong>g</strong> whose results must meet at function <strong>h</strong>. Due to manufacturing variance, f might finish slightly faster on some chips and g on others. Without a clock to force everyone to wait, h could accidentally grab the <em>previous</em> value of the slower path — producing a wrong answer.</p>
+  <div class="diagram-container">
+    <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" style="max-width:650px;">
+      <defs>
+        <marker id="arr6" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2E86C1"/></marker>
+        <marker id="arr6r" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#C0392B"/></marker>
+        <marker id="arr6g" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#27AE60"/></marker>
+      </defs>
+      <rect width="760" height="340" fill="#fafafa" rx="8"/>
+
+      <text x="380" y="24" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="bold" fill="#1B4F72">The Problem: Two Paths, Different Speeds</text>
+
+      <!-- Input -->
+      <rect x="40" y="100" width="80" height="50" rx="6" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="80" y="122" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="600" fill="#1B4F72">Input</text>
+      <text x="80" y="138" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">Register</text>
+
+      <!-- Fork -->
+      <line x1="120" y1="115" x2="170" y2="75" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr6)"/>
+      <line x1="120" y1="135" x2="170" y2="175" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr6)"/>
+
+      <!-- Path f (top) -->
+      <ellipse cx="260" cy="70" rx="75" ry="32" fill="white" stroke="#E67E22" stroke-width="2"/>
+      <text x="260" y="66" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="bold" fill="#E67E22">f</text>
+      <text x="260" y="83" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">fast path</text>
+
+      <!-- Path g (bottom) -->
+      <ellipse cx="260" cy="180" rx="75" ry="32" fill="white" stroke="#8E44AD" stroke-width="2"/>
+      <text x="260" y="176" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="bold" fill="#8E44AD">g</text>
+      <text x="260" y="193" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">slow path</text>
+
+      <!-- Converge arrows -->
+      <line x1="335" y1="70" x2="410" y2="115" stroke="#E67E22" stroke-width="2" marker-end="url(#arr6)"/>
+      <line x1="335" y1="180" x2="410" y2="135" stroke="#8E44AD" stroke-width="2" marker-end="url(#arr6)"/>
+
+      <!-- h -->
+      <ellipse cx="480" cy="125" rx="60" ry="35" fill="white" stroke="#C0392B" stroke-width="2.5"/>
+      <text x="480" y="121" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="bold" fill="#C0392B">h</text>
+      <text x="480" y="138" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">needs both</text>
+
+      <!-- Output -->
+      <line x1="540" y1="125" x2="590" y2="125" stroke="#2E86C1" stroke-width="2" marker-end="url(#arr6)"/>
+      <rect x="590" y="100" width="80" height="50" rx="6" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="630" y="122" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="600" fill="#1B4F72">Output</text>
+      <text x="630" y="138" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">Register</text>
+
+      <!-- Without a clock box -->
+      <rect x="60" y="235" width="310" height="80" rx="8" fill="white" stroke="#C0392B" stroke-width="1.5"/>
+      <text x="80" y="258" font-family="system-ui" font-size="12" font-weight="bold" fill="#C0392B">⚠ Without a clock:</text>
+      <text x="80" y="276" font-family="system-ui" font-size="11" fill="#555">f finishes early, arrives at h.</text>
+      <text x="80" y="292" font-family="system-ui" font-size="11" fill="#555">g is still computing → h grabs</text>
+      <text x="80" y="306" font-family="system-ui" font-size="11" fill="#C0392B" font-weight="bold">stale data → wrong answer!</text>
+
+      <!-- With a clock box -->
+      <rect x="390" y="235" width="310" height="80" rx="8" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="410" y="258" font-family="system-ui" font-size="12" font-weight="bold" fill="#27AE60">✓ With a clock:</text>
+      <text x="410" y="276" font-family="system-ui" font-size="11" fill="#555">Both f and g must finish</text>
+      <text x="410" y="292" font-family="system-ui" font-size="11" fill="#555">before the tick. h always gets</text>
+      <text x="410" y="306" font-family="system-ui" font-size="11" fill="#27AE60" font-weight="bold">the correct, matching pair.</text>
+
+      <!-- Timing labels on paths -->
+      <text x="260" y="36" text-anchor="middle" font-family="system-ui" font-size="10" fill="#E67E22" font-weight="600">finishes at 0.3 ns</text>
+      <text x="260" y="225" text-anchor="middle" font-family="system-ui" font-size="10" fill="#8E44AD" font-weight="600">finishes at 0.7 ns ← sets the clock speed!</text>
+    </svg>
+    <div class="diagram-caption">Two computation paths (f and g) must both deliver results to h. Manufacturing variance means they take different times. The clock forces both to finish before h reads, preventing stale data. The slower path (g at 0.7 ns) determines the maximum clock speed for the whole chip.</div>
+  </div>
+
+  <div class="callout callout-yellow">
+    <h4>⚡ This is why different chips at the same process node can have different clock speeds</h4>
+    <p>Two chips made at TSMC 3nm might run at different frequencies — not because of the manufacturing process, but because of how well the designers optimized their critical paths. If chip A has a long chain of logic between two registers that chip B avoided, chip A will have a slower clock.</p>
+  </div>
+
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>TSMC primitives (AND gates, full adders) take ~10 ps each; you can chain ~10–30 sequentially per clock cycle.</li>
+    <li>Pipeline register insertion: trades area for clock speed. Too many registers → area wasted on synchronization, hurting throughput.</li>
+    <li>Throughput = (work per cycle) × (cycles per second). Pushing clock too high reduces work per cycle → net loss. It's like batch size in inference — optimize for latency or throughput, not both.</li>
+    <li>Feedback loops are the hardest constraint: if a computation reads its own output (e.g. running sum), you can't freely pipeline it without changing semantics (you'd end up with two separate running sums — evens and odds).</li>
+    <li><strong>Two paths meeting at a junction</strong> (see diagram above): manufacturing variance means path f and path g take slightly different times. Without a clock, h could grab the previous (stale) value of the slower path. The clock forces everything to wait until the slowest path finishes — the slowest path determines the clock speed of the entire chip.</li>
+  </ul>
+</div>
+
+<!-- SECTION 5 -->
+<div class="section" id="s5">
+  <h2 class="section-title">5. FPGAs vs. ASICs</h2>
+
+  <div class="callout callout-blue">
+    <h4>💡 What is an FPGA?</h4>
+    <p>An FPGA is a chip you can <strong>reprogram after it's been manufactured</strong>. "Field" literally means "out in the real world" — it's already sitting in a data center and you can still change what it does. A normal chip (ASIC) has its circuits permanently baked in at the factory. An FPGA instead has a big grid of generic building blocks that you configure to form whatever circuit you need.</p>
+    <p><strong>Why use one?</strong> The main use case is <strong>high-frequency trading</strong> at firms like Jane Street. They need deterministic latency (guaranteed timing, no surprises) and they change strategies frequently — maybe monthly. Paying $30M for a new ASIC each time would be absurd, but reprogramming a $10K FPGA is easy.</p>
+  </div>
+
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>FPGA</td><td>Field-Programmable Gate Array. Reconfigurable hardware using LUTs + muxes. First unit ~$10K.</td></tr>
+    <tr><td>ASIC</td><td>Application-Specific Integrated Circuit. Fixed-function, ~10x more efficient. First tape-out ~$30M.</td></tr>
+    <tr><td>TSMC</td><td>The world's largest chip foundry. Designs go in, physical silicon comes out. Provides a PDK (menu of primitives like AND gates, full adders) that designers wire together.</td></tr>
+    <tr><td>LUT (Lookup Table)</td><td>4-input, 1-output truth table. Can emulate any gate. Costs ~32 gates internally.</td></tr>
+    <tr><td>Field-Programmable</td><td>Configured after manufacturing by setting mux controls and LUT truth tables.</td></tr>
+  </table>
+
+  <h3>Inside an FPGA — The Programmable Grid</h3>
+  <p>An FPGA is a grid of <strong>LUTs</strong> (the logic) and <strong>registers</strong> (the storage), all connected through a mesh of <strong>muxes</strong> (the wiring). Every LUT has a mux in front of it that selects which nearby signals to use as input. The orange path below shows what gets "programmed" — you're just configuring which mux selects what, and what truth table each LUT holds.</p>
+
+  <div class="diagram-container">
+    <svg viewBox="0 0 760 480" xmlns="http://www.w3.org/2000/svg" style="max-width:680px;">
+      <defs>
+        <marker id="afo" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#E67E22"/></marker>
+        <marker id="afg" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#bbb"/></marker>
+      </defs>
+      <rect width="760" height="480" fill="#fafafa" rx="8"/>
+      <text x="380" y="24" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="bold" fill="#1B4F72">Inside an FPGA: Programmable Grid of LUTs, Registers &amp; Muxes</text>
+
+      <!-- Grid outline -->
+      <rect x="80" y="45" width="600" height="360" rx="8" fill="none" stroke="#ddd" stroke-width="1" stroke-dasharray="6,4"/>
+
+      <!-- ROW 1 -->
+      <!-- Mux 1 -->
+      <polygon points="110,80 140,95 110,110" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="118" y="99" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <!-- LUT 1 -->
+      <rect x="155" y="72" width="80" height="46" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="195" y="93" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#1B4F72">LUT</text>
+      <text x="195" y="108" text-anchor="middle" font-family="system-ui" font-size="8" fill="#999">4-in → 1-out</text>
+      <!-- Reg 1 -->
+      <rect x="250" y="78" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="270" y="99" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <!-- Mux 2 -->
+      <polygon points="340,80 370,95 340,110" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="348" y="99" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <!-- LUT 2 -->
+      <rect x="385" y="72" width="80" height="46" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="425" y="93" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#1B4F72">LUT</text>
+      <text x="425" y="108" text-anchor="middle" font-family="system-ui" font-size="8" fill="#999">4-in → 1-out</text>
+      <!-- Reg 2 -->
+      <rect x="480" y="78" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="500" y="99" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <!-- Mux 3 -->
+      <polygon points="570,80 600,95 570,110" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="578" y="99" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <!-- Reg 3 -->
+      <rect x="615" y="78" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="635" y="99" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <!-- ROW 2 -->
+      <polygon points="110,190 140,205 110,220" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="118" y="209" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <rect x="155" y="182" width="80" height="46" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="195" y="203" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#1B4F72">LUT</text>
+      <text x="195" y="218" text-anchor="middle" font-family="system-ui" font-size="8" fill="#999">4-in → 1-out</text>
+      <rect x="250" y="188" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="270" y="209" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <polygon points="340,190 370,205 340,220" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="348" y="209" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <rect x="385" y="182" width="80" height="46" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="425" y="203" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#1B4F72">LUT</text>
+      <text x="425" y="218" text-anchor="middle" font-family="system-ui" font-size="8" fill="#999">4-in → 1-out</text>
+      <rect x="480" y="188" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="500" y="209" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <polygon points="570,190 600,205 570,220" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="578" y="209" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <rect x="615" y="188" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="635" y="209" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <!-- ROW 3 -->
+      <polygon points="110,300 140,315 110,330" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="118" y="319" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <rect x="155" y="292" width="80" height="46" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="195" y="313" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#1B4F72">LUT</text>
+      <text x="195" y="328" text-anchor="middle" font-family="system-ui" font-size="8" fill="#999">4-in → 1-out</text>
+      <rect x="250" y="298" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="270" y="319" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <polygon points="340,300 370,315 340,330" fill="white" stroke="#bbb" stroke-width="1.5"/>
+      <text x="348" y="319" font-family="system-ui" font-size="7" fill="#999">mux</text>
+      <rect x="385" y="292" width="80" height="46" rx="5" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="425" y="313" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#1B4F72">LUT</text>
+      <text x="425" y="328" text-anchor="middle" font-family="system-ui" font-size="8" fill="#999">4-in → 1-out</text>
+      <rect x="480" y="298" width="40" height="34" rx="4" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="500" y="319" text-anchor="middle" font-family="system-ui" font-size="8" font-weight="600" fill="#27AE60">Reg</text>
+
+      <!-- Unused gray wires (the mesh that exists but isn't active) -->
+      <line x1="290" y1="95" x2="340" y2="95" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="520" y1="95" x2="570" y2="95" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="290" y1="205" x2="340" y2="205" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="520" y1="205" x2="570" y2="205" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="290" y1="315" x2="340" y2="315" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="520" y1="315" x2="340" y2="205" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="270" y1="112" x2="270" y2="188" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="500" y1="112" x2="500" y2="188" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="635" y1="112" x2="635" y2="188" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="270" y1="222" x2="270" y2="298" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="500" y1="222" x2="500" y2="298" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="635" y1="222" x2="635" y2="298" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/>
+
+      <!-- PROGRAMMED PATH (orange) — the active circuit configured by the user -->
+      <!-- Input enters top-left -->
+      <line x1="88" y1="95" x2="110" y2="95" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <text x="85" y="88" font-family="system-ui" font-size="9" fill="#E67E22" font-weight="600">in</text>
+      <!-- Mux1 → LUT1 -->
+      <line x1="140" y1="95" x2="155" y2="95" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- LUT1 → Reg1 -->
+      <line x1="235" y1="95" x2="250" y2="95" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- Reg1 → down to Mux row2-col1 -->
+      <line x1="270" y1="112" x2="270" y2="155" stroke="#E67E22" stroke-width="2.5"/>
+      <line x1="270" y1="155" x2="125" y2="155" stroke="#E67E22" stroke-width="2.5"/>
+      <line x1="125" y1="155" x2="125" y2="195" stroke="#E67E22" stroke-width="2.5"/>
+      <line x1="125" y1="195" x2="110" y2="205" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- Mux row2 → LUT row2 -->
+      <line x1="140" y1="205" x2="155" y2="205" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- LUT row2 → Reg row2 -->
+      <line x1="235" y1="205" x2="250" y2="205" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- Reg row2 → across to Mux row2-col2 -->
+      <line x1="290" y1="205" x2="340" y2="205" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- Mux row2-col2 → LUT row2-col2 -->
+      <line x1="370" y1="205" x2="385" y2="205" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- LUT row2-col2 → Reg row2-col2 -->
+      <line x1="465" y1="205" x2="480" y2="205" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- Reg row2-col2 → down to row3-col2 -->
+      <line x1="500" y1="222" x2="500" y2="260" stroke="#E67E22" stroke-width="2.5"/>
+      <line x1="500" y1="260" x2="355" y2="260" stroke="#E67E22" stroke-width="2.5"/>
+      <line x1="355" y1="260" x2="355" y2="310" stroke="#E67E22" stroke-width="2.5"/>
+      <line x1="355" y1="310" x2="340" y2="315" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- Mux row3-col2 → LUT row3-col2 -->
+      <line x1="370" y1="315" x2="385" y2="315" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <!-- LUT row3-col2 → Reg row3-col2 → out -->
+      <line x1="465" y1="315" x2="480" y2="315" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <line x1="520" y1="315" x2="545" y2="315" stroke="#E67E22" stroke-width="2.5" marker-end="url(#afo)"/>
+      <text x="548" y="312" font-family="system-ui" font-size="9" fill="#E67E22" font-weight="600">out</text>
+
+      <!-- Legend -->
+      <rect x="100" y="420" width="560" height="48" rx="6" fill="white" stroke="#e0e0e0" stroke-width="1"/>
+      <line x1="120" y1="438" x2="155" y2="438" stroke="#E67E22" stroke-width="2.5"/><text x="163" y="442" font-family="system-ui" font-size="11" fill="#555">Programmed path (your circuit)</text>
+      <line x1="370" y1="438" x2="405" y2="438" stroke="#ddd" stroke-width="1" stroke-dasharray="3,3"/><text x="413" y="442" font-family="system-ui" font-size="11" fill="#555">Unused wires (still exist on chip)</text>
+      <rect x="120" y="450" width="12" height="12" rx="2" fill="white" stroke="#2E86C1" stroke-width="1.5"/><text x="140" y="461" font-family="system-ui" font-size="10" fill="#555">LUT</text>
+      <rect x="200" y="450" width="12" height="12" rx="2" fill="white" stroke="#27AE60" stroke-width="1.5"/><text x="220" y="461" font-family="system-ui" font-size="10" fill="#555">Register</text>
+      <polygon points="300,456 316,462 300,468" fill="white" stroke="#bbb" stroke-width="1"/><text x="324" y="466" font-family="system-ui" font-size="10" fill="#555">Mux (input selector)</text>
+    </svg>
+    <div class="diagram-caption">An FPGA is a grid of LUTs and registers connected by muxes. The orange path shows the active programmed circuit — the gray dashed lines are unused wires that must physically exist to make the chip reconfigurable. This overhead is why FPGAs are ~10x less efficient than ASICs.</div>
+  </div>
+
+  <h3>How a LUT Works — A Programmable Truth Table</h3>
+  <p>A LUT with 4 inputs can emulate <strong>any</strong> gate (AND, OR, XOR, or anything else) because it's literally a stored truth table. You give it 4 input bits, it looks up the row in a 16-entry table, and outputs the stored value. Programming a LUT = writing the 16 values that define which gate it pretends to be.</p>
+
+  <div class="diagram-container">
+    <svg viewBox="-20 0 780 310" xmlns="http://www.w3.org/2000/svg" style="max-width:700px;">
+      <rect x="-20" width="800" height="310" fill="#fafafa" rx="8"/>
+      <text x="380" y="24" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="bold" fill="#1B4F72">How a LUT Emulates Any Gate</text>
+
+      <!-- LUT as box -->
+      <rect x="40" y="50" width="160" height="220" rx="8" fill="white" stroke="#2E86C1" stroke-width="2"/>
+      <text x="120" y="74" text-anchor="middle" font-family="system-ui" font-size="14" font-weight="bold" fill="#1B4F72">LUT</text>
+
+      <!-- 4 inputs on left -->
+      <line x1="10" y1="110" x2="40" y2="110" stroke="#E67E22" stroke-width="2"/><text x="5" y="114" text-anchor="end" font-family="system-ui" font-size="11" fill="#E67E22" font-weight="600">A</text>
+      <line x1="10" y1="145" x2="40" y2="145" stroke="#E67E22" stroke-width="2"/><text x="5" y="149" text-anchor="end" font-family="system-ui" font-size="11" fill="#E67E22" font-weight="600">B</text>
+      <line x1="10" y1="180" x2="40" y2="180" stroke="#E67E22" stroke-width="2"/><text x="5" y="184" text-anchor="end" font-family="system-ui" font-size="11" fill="#E67E22" font-weight="600">C</text>
+      <line x1="10" y1="215" x2="40" y2="215" stroke="#E67E22" stroke-width="2"/><text x="5" y="219" text-anchor="end" font-family="system-ui" font-size="11" fill="#E67E22" font-weight="600">D</text>
+
+      <!-- Output on right -->
+      <line x1="200" y1="160" x2="240" y2="160" stroke="#2E86C1" stroke-width="2.5"/><text x="248" y="164" font-family="system-ui" font-size="12" fill="#2E86C1" font-weight="bold">Out</text>
+
+      <!-- Inside: "16-row truth table stored here" -->
+      <text x="120" y="105" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">16-row truth</text>
+      <text x="120" y="118" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">table stored</text>
+      <text x="120" y="131" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">inside</text>
+      <!-- Mini table representation -->
+      <rect x="72" y="142" width="96" height="110" rx="3" fill="#f9f9f9" stroke="#ddd" stroke-width="1"/>
+      <text x="120" y="157" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0000 → ?</text>
+      <text x="120" y="170" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0001 → ?</text>
+      <text x="120" y="183" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0010 → ?</text>
+      <text x="120" y="196" text-anchor="middle" font-family="monospace" font-size="9" fill="#999">  ⋮</text>
+      <text x="120" y="210" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">1110 → ?</text>
+      <text x="120" y="223" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">1111 → ?</text>
+      <text x="120" y="248" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">ABCD → Out</text>
+
+      <!-- Arrow to examples -->
+      <text x="380" y="56" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="600" fill="#555">Program the truth table to get any gate:</text>
+
+      <!-- Example 1: AND gate -->
+      <rect x="290" y="70" width="130" height="195" rx="6" fill="white" stroke="#E67E22" stroke-width="1.5"/>
+      <text x="355" y="90" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#E67E22">AND gate</text>
+      <text x="355" y="106" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">Only 1 when all inputs 1</text>
+      <text x="355" y="128" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0000 → 0</text>
+      <text x="355" y="141" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0001 → 0</text>
+      <text x="355" y="154" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0010 → 0</text>
+      <text x="355" y="167" text-anchor="middle" font-family="monospace" font-size="9" fill="#999">  ⋮  all 0</text>
+      <text x="355" y="180" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">1110 → 0</text>
+      <text x="355" y="193" text-anchor="middle" font-family="monospace" font-size="9" fill="#E67E22" font-weight="bold">1111 → 1 ✓</text>
+      <text x="355" y="215" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">ASIC: 3 gates</text>
+      <text x="355" y="228" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">FPGA: ~32 gates</text>
+      <text x="355" y="256" text-anchor="middle" font-family="system-ui" font-size="11" font-weight="bold" fill="#C0392B">~10× overhead!</text>
+
+      <!-- Example 2: OR gate -->
+      <rect x="440" y="70" width="130" height="195" rx="6" fill="white" stroke="#8E44AD" stroke-width="1.5"/>
+      <text x="505" y="90" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#8E44AD">OR gate</text>
+      <text x="505" y="106" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">1 when any input is 1</text>
+      <text x="505" y="128" text-anchor="middle" font-family="monospace" font-size="9" fill="#8E44AD" font-weight="bold">0000 → 0 ✓</text>
+      <text x="505" y="141" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0001 → 1</text>
+      <text x="505" y="154" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0010 → 1</text>
+      <text x="505" y="167" text-anchor="middle" font-family="monospace" font-size="9" fill="#999">  ⋮  all 1</text>
+      <text x="505" y="180" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">1110 → 1</text>
+      <text x="505" y="193" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">1111 → 1</text>
+      <text x="505" y="215" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">Same LUT, different</text>
+      <text x="505" y="228" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">truth table values!</text>
+
+      <!-- Example 3: XOR gate -->
+      <rect x="590" y="70" width="130" height="195" rx="6" fill="white" stroke="#27AE60" stroke-width="1.5"/>
+      <text x="655" y="90" text-anchor="middle" font-family="system-ui" font-size="12" font-weight="bold" fill="#27AE60">XOR gate</text>
+      <text x="655" y="106" text-anchor="middle" font-family="system-ui" font-size="10" fill="#999">1 when odd # of 1s</text>
+      <text x="655" y="128" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0000 → 0</text>
+      <text x="655" y="141" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0001 → 1</text>
+      <text x="655" y="154" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0010 → 1</text>
+      <text x="655" y="167" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">0011 → 0</text>
+      <text x="655" y="180" text-anchor="middle" font-family="monospace" font-size="9" fill="#999">  ⋮</text>
+      <text x="655" y="193" text-anchor="middle" font-family="monospace" font-size="9" fill="#555">1111 → 0</text>
+      <text x="655" y="215" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">Yet another table —</text>
+      <text x="655" y="228" text-anchor="middle" font-family="system-ui" font-size="9" fill="#999">same physical LUT!</text>
+
+      <!-- Bottom summary -->
+      <text x="380" y="290" text-anchor="middle" font-family="system-ui" font-size="12" fill="#555">The LUT is a <tspan font-weight="bold">mux selecting from 16 stored values</tspan> — that's why it costs ~32 gates</text>
+      <text x="380" y="306" text-anchor="middle" font-family="system-ui" font-size="12" fill="#555">instead of the 3 gates an ASIC would use for the same function.</text>
+    </svg>
+    <div class="diagram-caption">A LUT is a stored truth table. By changing the 16 stored values, the same physical circuit can act as any gate. The trade-off: this generality costs ~10x more gates than a dedicated ASIC gate.</div>
+  </div>
+
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>FPGA overhead: a 4-way AND gate takes 3 gates in an ASIC but ~32 gates via a LUT → ~10x area penalty.</li>
+    <li>FPGA programming = configuring every mux (which input to select) + every LUT (which truth table to use).</li>
+    <li>Business case for FPGAs: frequent workload changes (e.g. monthly), deterministic latency, low volume. Main use case: high-frequency trading at firms like Jane Street.</li>
+    <li>LUT size of 4 inputs is a sweet spot – balancing flexibility against the communication cost of routing.</li>
+    <li>The overhead comes from a simple insight: there's a more concise way to describe a truth table than listing every possible combination — just place the actual gate in silicon (ASIC). But that conciseness means you can never change it.</li>
+  </ul>
+</div>
+
+<!-- SECTION 6 -->
+<div class="section" id="s6">
+  <h2 class="section-title">6. Cache vs. Scratchpad</h2>
+
+  <div class="callout callout-blue">
+    <h4>💬 "Why not just use a CPU instead of an FPGA?"</h4>
+    <p>If FPGAs are basically programmable chips, why not just use a CPU — which is also programmable? The answer comes down to one word: <strong>determinism</strong>.</p>
+    <p>You <em>can</em> design a CPU that runs with deterministic clock cycle timing. The hardware itself is capable of it. The problem is that modern CPUs have been designed with features — particularly <strong>caches</strong> — that deliberately trade away determinism for average-case speed. A cache hit takes ~1 ns, a cache miss takes ~100 ns, and whether you get a hit or miss depends on what the program did recently. That's inherently non-deterministic.</p>
+    <p>So the real answer is: it's not that CPUs <em>can't</em> be deterministic, it's that they <em>chose</em> not to be. FPGAs and custom accelerators (like TPUs) skip the cache entirely and use <strong>scratchpads</strong> — giving you guaranteed, predictable timing on every operation. That's why the next topic is cache vs. scratchpad — it's the concrete example of where CPUs lose their determinism.</p>
+  </div>
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>CPU Cache</td><td>Hardware-managed memory hierarchy. Automatically stores recent accesses. Source of non-deterministic latency.</td></tr>
+    <tr><td>Scratchpad</td><td>Software-managed on-chip memory. Separate instructions for scratchpad vs. off-chip (HBM). Deterministic.</td></tr>
+    <tr><td>Deterministic Latency</td><td>Guaranteed timing for every operation. Required for HFT, present in TPUs and Groq chips.</td></tr>
+  </table>
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>CPU caches are ~100x faster than DDR but introduce non-determinism (cache hits depend on ambient program state).</li>
+    <li>TPU/AI accelerator approach: explicit software control over what goes in scratchpad vs. HBM.</li>
+    <li>Deterministic latency is actually the simpler design – caches are an added complexity for general-purpose flexibility.</li>
+    <li>FPGAs are preferred for high-frequency trading because they offer deterministic latency + reconfigurability.</li>
+  </ul>
+</div>
+
+<!-- SECTION 7 -->
+<div class="section" id="s7">
+  <h2 class="section-title">7. CPU Cores vs. GPU Cores (Why CPUs Are Bigger)</h2>
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>Branch Predictor</td><td>Large circuit in CPUs that predicts branch outcomes ~5 cycles ahead. Absent in GPUs.</td></tr>
+    <tr><td>Warp Scheduler</td><td>GPU equivalent – much simpler, manages groups of threads executing in lockstep.</td></tr>
+    <tr><td>SIMD/Vector Units</td><td>CPU parallelism: ~100 cores × ~16-wide vectors = ~1,600-way. GPUs: millions of threads.</td></tr>
+  </table>
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>CPU cores are big because of branch predictors, large caches, and wide register files – not more ALUs.</li>
+    <li>GPUs strip out branch prediction and use tighter register files → many more cores per die.</li>
+    <li>Branch prediction is needed because evaluating a branch takes ~5 ns, but the CPU runs at 1–2 GHz (0.5–1 ns/cycle).</li>
+  </ul>
+</div>
+
+<!-- SECTION 8 -->
+<div class="section" id="s8">
+  <h2 class="section-title">8. GPU vs. TPU Architecture</h2>
+
+  <div class="callout callout-blue">
+    <h4>💡 The Core Difference</h4>
+    <p>Both GPUs and TPUs do matrix math for AI. The difference is <strong>how they organize the silicon</strong>.</p>
+    <p>A <strong>GPU</strong> tiles many small, independent processors (SMs) across the chip — each with its own tiny matrix unit, vector unit, and local memory. Think of it as a <strong>fleet of small boats</strong>.</p>
+    <p>A <strong>TPU</strong> builds around one or a few massive systolic arrays (MXUs), coordinated as a single unit. Think of it as an <strong>aircraft carrier</strong>.</p>
+    <p>GPUs evolved from graphics — they weren't originally designed for matrix math. Tensor Cores (the matrix hardware) were bolted on later, so SMs still carry general-purpose machinery that isn't strictly needed for AI. TPUs were purpose-built for matrix multiplication from day one, so they waste less silicon on things AI doesn't need.</p>
+  </div>
+
+  <table class="concept-table">
+    <tr><th>Concept</th><th>Definition</th></tr>
+    <tr><td>SM (Streaming Multiprocessor)</td><td>GPU building block. Each SM contains small Tensor Cores (for matrix math) + vector units + a scheduler + its own registers and shared memory. A modern GPU has ~100+ SMs tiled across the chip.</td></tr>
+    <tr><td>MXU (Matrix Multiply Unit)</td><td>TPU building block. A large systolic array (e.g. 128×128 or 256×256) paired with a vector unit. A TPU has just a few MXUs — but each one is enormous compared to a Tensor Core.</td></tr>
+    <tr><td>Splittable Systolic Array</td><td>A large systolic array that can dynamically split into smaller independent arrays. E.g., a 256×256 array could operate as four 128×128 arrays for smaller workloads. This gives TPU-like efficiency with some GPU-like flexibility.</td></tr>
+  </table>
+
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>A GPU is essentially <strong>many tiny TPUs</strong> tiled across a chip. Each SM ≈ a small TPU with its own matrix unit + vector unit.</li>
+    <li><strong>TPU advantage — amortization:</strong> larger systolic arrays amortize register and communication costs better. Remember from Section 4: a bigger systolic array means quadratically more compute with only linearly more I/O. TPUs exploit this by making their arrays much larger than a GPU's Tensor Cores.</li>
+    <li><strong>GPU advantage — bandwidth between units:</strong> data moves between vector and matrix units through many parallel paths (~16 lines vs. TPU's ~2 lines). Within an SM, everything is close together, so data movement is cheap and fast.</li>
+    <li><strong>GPU disadvantage — cross-SM communication:</strong> operating <em>within</em> an SM has low data movement cost, but moving data <em>between</em> SMs is expensive. This is the compute-vs-communication tradeoff appearing yet again.</li>
+    <li><strong>Memory model difference:</strong> GPUs use <strong>caches</strong> (flexible but non-deterministic timing). TPUs use <strong>scratchpads</strong> (you explicitly control what data lives where, giving predictable, deterministic timing). This is why TPU compilers can plan data movement precisely.</li>
+    <li><strong>MatX approach:</strong> combine GPU-like local structure (small systolic arrays + SRAM) with TPU-like efficiency — using splittable arrays and scratchpads while discarding CUDA-specific overhead that isn't needed for AI.</li>
+  </ul>
+</div>
+
+<!-- SECTION 9 -->
+<div class="section" id="s9">
+  <h2 class="section-title">9. Brains vs. Chips</h2>
+  <h3>Key Insights</h3>
+  <ul class="insights">
+    <li>Brain clock speed is ~1,000x slower than chips, but the brain only runs batch size 1 (one consciousness).</li>
+    <li>Running a GPU at 1 MHz instead of 1 GHz would save ~1,000x energy (fewer bit transitions) but not improve efficiency – the circuit just sits idle.</li>
+    <li>Dynamic/switching power dominates: energy consumed when capacitors charge (0→1) and discharge (1→0).</li>
+    <li>Memory and compute are co-located in both brains and modern AI chips (weights stored in systolic array registers).</li>
+    <li>Unstructured sparsity is a brain advantage – any neuron can connect to any other, unlike structured patterns in chip systolic arrays.</li>
+  </ul>
+</div>
+
+<!-- RECURRING THEME -->
+<div class="section" id="theme">
+  <h2 class="section-title">Recurring Theme: Compute vs. Communication</h2>
+  <p>The single most important principle running through every level of chip design:</p>
+  <table class="theme-table">
+    <tr><td>Bit Precision</td><td>Lower precision = quadratically less area for multiply. FP4 is 3x+ faster than FP8.</td></tr>
+    <tr><td>Register → ALU</td><td>Mux overhead dominates: ~86% of area is data movement, not compute.</td></tr>
+    <tr><td>Systolic Array Size</td><td>Larger arrays = better compute/communication ratio. Quadratic compute, linear I/O.</td></tr>
+    <tr><td>Pipeline Registers</td><td>More pipelining = faster clock but more area on synchronization. Diminishing returns.</td></tr>
+    <tr><td>SM vs. Chip-wide</td><td>Intra-SM data movement is cheap; cross-SM is expensive. Same principle as chip-to-chip.</td></tr>
+    <tr><td>Cache vs. Scratchpad</td><td>Caches add flexibility but non-determinism. Scratchpads give software explicit control.</td></tr>
+  </table>
+  <p style="font-style:italic; color:var(--text-secondary); margin-top:16px;">At every level, the goal is to maximize useful computation relative to the cost of moving data around.</p>
+</div>
+
+</div><!-- /main -->
+
+<!-- INTERACTIVE VIZ SCRIPT -->
+<script>
+const W = [[3,1,4,1],[5,9,2,6],[5,3,5,8],[9,7,9,3]];
+const inputVec = [2,7,1,8];
+let phase = "load", step = 0, autoInterval = null;
+const maxLoadSteps = 5, maxComputeSteps = 6;
+function getMax() { return phase === "load" ? maxLoadSteps : maxComputeSteps; }
+
+function renderLoad() {
+  document.getElementById("loadView").style.display = "flex";
+  document.getElementById("computeView").style.display = "none";
+  const grid = document.getElementById("grid"), tc = document.getElementById("teacherCol");
+  grid.innerHTML = ""; tc.innerHTML = "";
+  for (let r = 0; r < 4; r++) {
+    const s = document.createElement("div"); s.className = "input-slot";
+    if (step > r) { s.className += " used"; s.textContent = "✓"; }
+    else if (step === r) { s.className += " filled"; s.textContent = "R"+r; }
+    else { s.className += " empty"; s.textContent = "R"+r; }
+    tc.appendChild(s);
+  }
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const cell = document.createElement("div"); cell.className = "cell";
+    let wh = null, wr = null;
+    for (let i = 0; i < step && i < 4; i++) { if (step-1-i === r) { wh = W[i][c]; wr = i; break; } }
+    if (wh !== null) {
+      cell.className += (step === wr+1 && r === 0) ? " highlight" : " active-cell";
+      cell.innerHTML = `<div class="val">${wh}</div><div class="secret">w[${wr},${c}]</div>`;
+    } else { cell.innerHTML = '<div style="font-size:18px;color:#ddd;">·</div>'; }
+    grid.appendChild(cell);
+  }
+  const n = [
+    'The grid is empty. The teacher has secret numbers for all 4 rows. Click <b>Next</b> to start loading.',
+    'The teacher whispers Row 0\'s numbers <b>[3, 1, 4, 1]</b> to the top row. She only talks to 4 kids — not all 16!',
+    'Row 0 shifts down. The teacher gives Row 1 <b>[5, 9, 2, 6]</b> to the now-empty top row.',
+    'Everything shifts down again. Row 2 <b>[5, 3, 5, 8]</b> enters the top. Still only 4 connections per step.',
+    'Final shift! Row 3 <b>[9, 7, 9, 3]</b> enters. Every kid has their secret number. Loading done! → Switch to <b>Computing</b>.'
+  ];
+  document.getElementById("narration").innerHTML = n[step] || "";
+  document.getElementById("stepLabel").textContent = `Step ${step} / ${maxLoadSteps-1}`;
+}
+
+function renderCompute() {
+  document.getElementById("loadView").style.display = "none";
+  document.getElementById("computeView").style.display = "flex";
+  const g2 = document.getElementById("grid2"), ic = document.getElementById("inputCol"),
+        ti = document.getElementById("topInputs"), bo = document.getElementById("bottomOutputs");
+  g2.innerHTML=""; ic.innerHTML=""; ti.innerHTML=""; bo.innerHTML="";
+  for (let r=0;r<4;r++){const s=document.createElement("div");s.className="input-slot";
+    if(step>r+1){s.className+=" used";s.textContent="✓";}else if(step===r+1){s.className+=" filled";s.textContent=inputVec[r];}
+    else{s.className+=" empty";s.textContent="?";}ic.appendChild(s);}
+  for(let c=0;c<4;c++){const s=document.createElement("div");s.className="top-slot";if(step>=1){s.className+=" filled";s.textContent="0";}ti.appendChild(s);}
+  const acc=Array.from({length:4},()=>Array(4).fill(null)),isc=Array.from({length:4},()=>Array(4).fill(false));
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(step>=r+1){let sm=0;for(let i=0;i<=r;i++)sm+=inputVec[i]*W[i][c];acc[r][c]=sm;if(step===r+1)isc[r][c]=true;}
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){const cell=document.createElement("div");cell.className="cell";
+    if(isc[r][c]){cell.className+=" computing";const p=inputVec[r]*W[r][c],pv=r>0?acc[r-1][c]:0;
+      cell.innerHTML=`<div style="font-size:10px;color:#8E44AD;">${inputVec[r]}×${W[r][c]}+${pv}</div><div class="val">${acc[r][c]}</div>`;}
+    else if(acc[r][c]!==null){cell.className+=" active-cell";cell.innerHTML=`<div class="val" style="color:#27AE60;">${acc[r][c]}</div><div class="secret">w[${r},${c}]=${W[r][c]}</div>`;}
+    else{cell.innerHTML=`<div class="val" style="color:#bbb;">${W[r][c]}</div><div class="secret">waiting</div>`;}g2.appendChild(cell);}
+  for(let c=0;c<4;c++){const s=document.createElement("div");s.className="bottom-slot";
+    if(step>=5){s.className+=" filled";let t=0;for(let r=0;r<4;r++)t+=inputVec[r]*W[r][c];s.textContent=t;}bo.appendChild(s);}
+  const n=['All kids have their secret numbers. The input vector <b>[2, 7, 1, 8]</b> is ready to stream in.',
+    'Input <b>2</b> enters. Top row: 2×3, 2×1, 2×4, 2×1 → results <b>[6, 2, 8, 2]</b>.',
+    'Input <b>7</b> enters Row 1. Each kid: 7×weight + total from above. E.g. 7×5+6 = <b>41</b>.',
+    'Input <b>1</b> enters Row 2. 1×5+41 = <b>46</b>. Running totals cascade down.',
+    'Input <b>8</b> enters last row. 8×9+46 = <b>118</b>. Final sums propagating.',
+    'Results out: <b>[118, 125, 89, 74]</b>. That\'s the matrix × vector product! Teacher only fed 4 numbers — 16 multiplications happened in parallel.'];
+  document.getElementById("narration").innerHTML = n[step]||"";
+  document.getElementById("stepLabel").textContent = `Step ${step} / ${maxComputeSteps-1}`;
+}
+
+function render(){if(phase==="load")renderLoad();else renderCompute();
+  document.querySelectorAll(".phase-tab").forEach(t=>t.classList.toggle("active",t.dataset.phase===phase));}
+
+document.getElementById("nextBtn").addEventListener("click",()=>{if(step<getMax()-1){step++;render();}});
+document.getElementById("prevBtn").addEventListener("click",()=>{if(step>0){step--;render();}});
+document.getElementById("autoBtn").addEventListener("click",()=>{
+  if(autoInterval){clearInterval(autoInterval);autoInterval=null;document.getElementById("autoBtn").textContent="▶ Auto-Play";return;}
+  document.getElementById("autoBtn").textContent="⏸ Pause";
+  autoInterval=setInterval(()=>{if(step<getMax()-1){step++;render();}
+    else if(phase==="load"){phase="compute";step=0;render();}
+    else{clearInterval(autoInterval);autoInterval=null;document.getElementById("autoBtn").textContent="▶ Auto-Play";}},1800);});
+document.querySelectorAll(".phase-tab").forEach(tab=>tab.addEventListener("click",()=>{
+  if(autoInterval){clearInterval(autoInterval);autoInterval=null;document.getElementById("autoBtn").textContent="▶ Auto-Play";}
+  phase=tab.dataset.phase;step=0;render();}));
+
+// Sidebar active state on scroll
+const sections = document.querySelectorAll('.section[id]');
+const navLinks = document.querySelectorAll('.sidebar a[href^="#"]');
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(s => { if (window.scrollY >= s.offsetTop - 100) current = s.id; });
+  navLinks.forEach(a => { a.classList.toggle('active', a.getAttribute('href') === '#' + current); });
+});
+
+render();
+</script>
+</body>
+</html>
